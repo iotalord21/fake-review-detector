@@ -1,0 +1,14 @@
+version: "3.9"
+
+services:
+  fake-review-detector:
+    build: .
+    container_name: fake-review-detector
+    ports:
+      - "5000:5000"
+    volumes:
+      # Persist the trained model between runs
+      - ./model:/app/model
+    environment:
+      - FLASK_ENV=production
+    restart: unless-stopped

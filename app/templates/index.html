@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FakeGuard — Review Authenticity Detector</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ── Reset & Variables ──────────────────────────────── */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0a0a0f;
+        --surface: #12121a;
+        --panel: #1a1a26;
+        --border: #2a2a3d;
+        --accent: #ff3b6b;
+        --accent2: #7c3aed;
+        --safe: #00d68f;
+        --warn: #ff3b6b;
+        --text: #e8e8f0;
+        --muted: #6b6b8a;
+        --mono: "Space Mono", monospace;
+        --sans: "Syne", sans-serif;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* ── Animated Background Grid ───────────────────────── */
+      .bg-grid {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background-image:
+          linear-gradient(rgba(124, 58, 237, 0.04) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(124, 58, 237, 0.04) 1px, transparent 1px);
+        background-size: 60px 60px;
+        pointer-events: none;
+      }
+      .bg-glow {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(
+            ellipse 60% 40% at 20% 20%,
+            rgba(124, 58, 237, 0.12) 0%,
+            transparent 60%
+          ),
+          radial-gradient(
+            ellipse 50% 35% at 80% 80%,
+            rgba(255, 59, 107, 0.08) 0%,
+            transparent 60%
+          );
+      }
+
+      /* ── Layout ─────────────────────────────────────────── */
+      .container {
+        position: relative;
+        z-index: 1;
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* ── Header ─────────────────────────────────────────── */
+      header {
+        padding: 32px 0 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .logo-icon {
+        width: 40px;
+        height: 40px;
+        background: linear-gradient(135deg, var(--accent2), var(--accent));
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+      }
+      .logo-text {
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+      }
+      .logo-text span {
+        color: var(--accent);
+      }
+      .badge {
+        font-family: var(--mono);
+        font-size: 11px;
+        padding: 4px 10px;
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        color: var(--muted);
+        letter-spacing: 1px;
+      }
+
+      /* ── Hero ────────────────────────────────────────────── */
+      .hero {
+        text-align: center;
+        padding: 60px 0 48px;
+      }
+      .hero-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 2px;
+        color: var(--accent2);
+        padding: 6px 14px;
+        border: 1px solid rgba(124, 58, 237, 0.3);
+        border-radius: 20px;
+        margin-bottom: 24px;
+        text-transform: uppercase;
+      }
+      .hero-tag::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: var(--accent2);
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.5;
+          transform: scale(1.4);
+        }
+      }
+      h1 {
+        font-size: clamp(36px, 6vw, 64px);
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -2px;
+        margin-bottom: 20px;
+      }
+      h1 em {
+        font-style: normal;
+        background: linear-gradient(90deg, var(--accent2), var(--accent));
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      .hero-sub {
+        font-size: 17px;
+        color: var(--muted);
+        max-width: 520px;
+        margin: 0 auto 48px;
+        line-height: 1.6;
+        font-weight: 400;
+      }
+
+      /* ── Main Detector Card ──────────────────────────────── */
+      .detector-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 36px;
+        margin-bottom: 32px;
+        position: relative;
+        overflow: hidden;
+      }
+      .detector-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          var(--accent2),
+          var(--accent),
+          transparent
+        );
+        opacity: 0.6;
+      }
+
+      .textarea-wrap {
+        position: relative;
+        margin-bottom: 20px;
+      }
+      .textarea-label {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 1.5px;
+        color: var(--muted);
+        text-transform: uppercase;
+        margin-bottom: 10px;
+        display: block;
+      }
+      textarea {
+        width: 100%;
+        min-height: 150px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 15px;
+        line-height: 1.6;
+        padding: 16px;
+        resize: vertical;
+        transition: border-color 0.2s;
+        outline: none;
+      }
+      textarea:focus {
+        border-color: var(--accent2);
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+      }
+      textarea::placeholder {
+        color: var(--muted);
+      }
+      .char-count {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+        text-align: right;
+        margin-top: 6px;
+      }
+
+      /* Example pills */
+      .examples {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+      .examples-label {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        width: 100%;
+        margin-bottom: 4px;
+      }
+      .ex-pill {
+        font-size: 12px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 6px 14px;
+        cursor: pointer;
+        color: var(--muted);
+        transition: all 0.2s;
+        font-family: var(--mono);
+      }
+      .ex-pill:hover {
+        border-color: var(--accent2);
+        color: var(--text);
+        background: rgba(124, 58, 237, 0.1);
+      }
+
+      /* Detect Button */
+      .btn-detect {
+        width: 100%;
+        padding: 16px;
+        background: linear-gradient(135deg, var(--accent2), var(--accent));
+        border: none;
+        border-radius: 12px;
+        color: #fff;
+        font-family: var(--sans);
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        letter-spacing: 0.5px;
+        position: relative;
+        overflow: hidden;
+        transition:
+          opacity 0.2s,
+          transform 0.1s;
+      }
+      .btn-detect:hover {
+        opacity: 0.9;
+      }
+      .btn-detect:active {
+        transform: scale(0.99);
+      }
+      .btn-detect:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .btn-detect .spinner {
+        display: none;
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+        margin: 0 auto;
+      }
+      .btn-detect.loading .btn-text {
+        display: none;
+      }
+      .btn-detect.loading .spinner {
+        display: inline-block;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* ── Result Panel ────────────────────────────────────── */
+      #result-panel {
+        display: none;
+        animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      @keyframes slideUp {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .result-card {
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        overflow: hidden;
+        margin-bottom: 24px;
+      }
+      .result-header {
+        padding: 28px 32px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .result-header.fake {
+        background: linear-gradient(
+          135deg,
+          rgba(255, 59, 107, 0.1),
+          rgba(255, 59, 107, 0.05)
+        );
+      }
+      .result-header.genuine {
+        background: linear-gradient(
+          135deg,
+          rgba(0, 214, 143, 0.08),
+          rgba(0, 214, 143, 0.03)
+        );
+      }
+
+      .verdict-icon {
+        font-size: 48px;
+        line-height: 1;
+      }
+      .verdict-label {
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .verdict-text {
+        font-size: 32px;
+        font-weight: 800;
+        letter-spacing: -1px;
+      }
+      .verdict-text.fake {
+        color: var(--accent);
+      }
+      .verdict-text.genuine {
+        color: var(--safe);
+      }
+      .verdict-conf {
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      /* Probability bars */
+      .prob-section {
+        padding: 24px 32px;
+        border-top: 1px solid var(--border);
+      }
+      .prob-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 12px;
+      }
+      .prob-row:last-child {
+        margin-bottom: 0;
+      }
+      .prob-label {
+        font-family: var(--mono);
+        font-size: 12px;
+        width: 80px;
+        flex-shrink: 0;
+      }
+      .prob-bar-bg {
+        flex: 1;
+        height: 8px;
+        background: var(--panel);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .prob-bar-fill {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
+        width: 0%;
+      }
+      .prob-bar-fill.fake {
+        background: linear-gradient(90deg, #ff3b6b, #ff6b93);
+      }
+      .prob-bar-fill.genuine {
+        background: linear-gradient(90deg, #00d68f, #00f5a8);
+      }
+      .prob-pct {
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 700;
+        width: 44px;
+        text-align: right;
+      }
+
+      /* ── Two-column grid ─────────────────────────────────── */
+      .result-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 24px;
+      }
+      @media (max-width: 680px) {
+        .result-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .info-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px;
+      }
+      .info-card-title {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 16px;
+      }
+
+      /* Word cloud */
+      .word-cloud {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .word-chip {
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        border: 1px solid;
+      }
+      .word-chip.fake {
+        border-color: rgba(255, 59, 107, 0.4);
+        color: #ff3b6b;
+        background: rgba(255, 59, 107, 0.08);
+      }
+      .word-chip.genuine {
+        border-color: rgba(0, 214, 143, 0.4);
+        color: #00d68f;
+        background: rgba(0, 214, 143, 0.08);
+      }
+      .word-chip.influential {
+        border-color: var(--border);
+        color: var(--muted);
+      }
+
+      /* Linguistic features */
+      .feature-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .feature-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .feature-name {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .feature-val {
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .feature-val.high {
+        color: var(--accent);
+      }
+      .feature-val.low {
+        color: var(--safe);
+      }
+
+      /* ── Model Metrics Section ───────────────────────────── */
+      .section-title {
+        font-size: 22px;
+        font-weight: 700;
+        margin-bottom: 20px;
+        letter-spacing: -0.5px;
+      }
+      .section-title span {
+        color: var(--accent2);
+      }
+
+      .metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 48px;
+      }
+      @media (max-width: 680px) {
+        .metrics-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .metric-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px;
+        transition: border-color 0.2s;
+      }
+      .metric-card:hover {
+        border-color: var(--accent2);
+      }
+      .metric-card.best {
+        border-color: var(--accent2);
+        background: rgba(124, 58, 237, 0.06);
+      }
+      .metric-card-name {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .best-badge {
+        font-size: 10px;
+        padding: 2px 8px;
+        background: rgba(124, 58, 237, 0.2);
+        color: var(--accent2);
+        border-radius: 10px;
+        letter-spacing: 0.5px;
+      }
+      .metric-stat-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .metric-stat {
+      }
+      .metric-stat-label {
+        font-size: 11px;
+        color: var(--muted);
+        margin-bottom: 3px;
+      }
+      .metric-stat-val {
+        font-family: var(--mono);
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      /* ── Footer ──────────────────────────────────────────── */
+      footer {
+        text-align: center;
+        padding: 48px 0 32px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 13px;
+      }
+      footer strong {
+        color: var(--text);
+      }
+
+      /* ── Error state ─────────────────────────────────────── */
+      .error-msg {
+        background: rgba(255, 59, 107, 0.08);
+        border: 1px solid rgba(255, 59, 107, 0.3);
+        border-radius: 10px;
+        padding: 14px 18px;
+        color: var(--accent);
+        font-size: 14px;
+        margin-top: 16px;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-grid"></div>
+    <div class="bg-glow"></div>
+
+    <div class="container">
+      <!-- Header -->
+      <header>
+        <div class="logo">
+          <div class="logo-icon">🔍</div>
+          <div class="logo-text">Fake<span>Guard</span></div>
+        </div>
+        <div class="badge">ML · NLP · v1.0</div>
+      </header>
+
+      <!-- Hero -->
+      <div class="hero">
+        <div class="hero-tag">Created by Gopal Singh</div>
+        <h1>Detect <em>Fake</em> Reviews<br />Instantly</h1>
+        <p class="hero-sub">
+          Paste any product review and our NLP model will analyse its
+          authenticity, highlight suspicious language patterns, and give you a
+          confidence score.
+        </p>
+      </div>
+
+      <!-- Detector Card -->
+      <div class="detector-card">
+        <label class="textarea-label">Paste your review below</label>
+
+        <div class="textarea-wrap">
+          <textarea
+            id="review-input"
+            placeholder="e.g. This product is absolutely amazing! Best purchase ever! 5 stars!!!"
+            maxlength="5000"
+          ></textarea>
+          <div class="char-count"><span id="char-count">0</span> / 5000</div>
+        </div>
+
+        <div class="examples">
+          <div class="examples-label">Try an example:</div>
+          <div class="ex-pill" onclick="loadExample('fake1')">🚨 Fake #1</div>
+          <div class="ex-pill" onclick="loadExample('fake2')">🚨 Fake #2</div>
+          <div class="ex-pill" onclick="loadExample('genuine1')">
+            ✅ Genuine #1
+          </div>
+          <div class="ex-pill" onclick="loadExample('genuine2')">
+            ✅ Genuine #2
+          </div>
+        </div>
+
+        <button class="btn-detect" id="detect-btn" onclick="detectReview()">
+          <span class="btn-text">🔍 Analyse Review</span>
+          <span class="spinner"></span>
+        </button>
+
+        <div class="error-msg" id="error-msg"></div>
+      </div>
+
+      <!-- Result Panel -->
+      <div id="result-panel">
+        <!-- Verdict Card -->
+        <div class="result-card" id="result-card">
+          <div class="result-header" id="result-header">
+            <div class="verdict-icon" id="verdict-icon"></div>
+            <div>
+              <div class="verdict-label">Prediction</div>
+              <div class="verdict-text" id="verdict-text"></div>
+              <div class="verdict-conf" id="verdict-conf"></div>
+            </div>
+          </div>
+
+          <div class="prob-section">
+            <div class="prob-row">
+              <span class="prob-label">🚨 Fake</span>
+              <div class="prob-bar-bg">
+                <div class="prob-bar-fill fake" id="bar-fake"></div>
+              </div>
+              <span
+                class="prob-pct"
+                id="pct-fake"
+                style="color: var(--accent)"
+              ></span>
+            </div>
+            <div class="prob-row">
+              <span class="prob-label">✅ Genuine</span>
+              <div class="prob-bar-bg">
+                <div class="prob-bar-fill genuine" id="bar-genuine"></div>
+              </div>
+              <span
+                class="prob-pct"
+                id="pct-genuine"
+                style="color: var(--safe)"
+              ></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grid: Word Cloud + Linguistic Features -->
+        <div class="result-grid">
+          <div class="info-card">
+            <div class="info-card-title">🔤 Influential Words</div>
+            <div class="word-cloud" id="word-cloud">
+              <span style="color: var(--muted); font-size: 13px"
+                >No significant words found.</span
+              >
+            </div>
+          </div>
+
+          <div class="info-card">
+            <div class="info-card-title">📊 Linguistic Signals</div>
+            <div class="feature-list" id="feature-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model Metrics -->
+      <div style="margin-top: 20px">
+        <div class="section-title">Model <span>Comparison</span></div>
+        <div class="metrics-grid" id="metrics-grid">
+          <div
+            style="
+              color: var(--muted);
+              font-family: var(--mono);
+              font-size: 13px;
+              grid-column: 1/-1;
+            "
+          >
+            Loading metrics...
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <footer><strong>FakeGuard</strong> · Built by Gopal Singh</footer>
+    </div>
+
+    <!-- ── JavaScript ──────────────────────────────────────────── -->
+    <script>
+      const EXAMPLES = {
+        fake1:
+          "This product is absolutely amazing! Best purchase ever! 5 stars!!! I love love love this item. Works perfectly. Buy it now! Incredible beyond words!",
+        fake2:
+          "WOW! Just WOW! Cannot believe how good this is. Perfect in every way. Outstanding quality. My whole family loves it. Will buy again! Totally exceeded my expectations!!!",
+        genuine1:
+          "Works as advertised. Took about a week to arrive. The color was slightly different than pictured but I don't mind. Happy with it overall.",
+        genuine2:
+          "I've had this for about 3 months now. Still working well but the battery drains faster than expected. Pretty good for the price.",
+      };
+
+      function loadExample(key) {
+        document.getElementById("review-input").value = EXAMPLES[key];
+        updateCharCount();
+        clearResult();
+      }
+
+      function updateCharCount() {
+        const val = document.getElementById("review-input").value;
+        document.getElementById("char-count").textContent = val.length;
+      }
+      document
+        .getElementById("review-input")
+        .addEventListener("input", updateCharCount);
+
+      function clearResult() {
+        document.getElementById("result-panel").style.display = "none";
+        document.getElementById("error-msg").style.display = "none";
+      }
+
+      async function detectReview() {
+        const reviewText = document.getElementById("review-input").value.trim();
+        if (!reviewText) return showError("Please paste a review to analyse.");
+
+        const btn = document.getElementById("detect-btn");
+        btn.classList.add("loading");
+        btn.disabled = true;
+        clearResult();
+
+        try {
+          const resp = await fetch("/predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ review: reviewText }),
+          });
+          const data = await resp.json();
+
+          if (!resp.ok || data.error) {
+            showError(data.error || "Prediction failed.");
+            return;
+          }
+
+          renderResult(data);
+        } catch (err) {
+          showError("Network error. Make sure the Flask server is running.");
+        } finally {
+          btn.classList.remove("loading");
+          btn.disabled = false;
+        }
+      }
+
+      function renderResult(data) {
+        const isFake = data.label === "FAKE";
+
+        // Verdict
+        document.getElementById("verdict-icon").textContent = isFake
+          ? "🚨"
+          : "✅";
+        const vt = document.getElementById("verdict-text");
+        vt.textContent = isFake ? "Fake Review" : "Genuine Review";
+        vt.className = "verdict-text " + (isFake ? "fake" : "genuine");
+        document.getElementById("verdict-conf").textContent =
+          `Confidence: ${data.confidence.toFixed(1)}%`;
+
+        const rh = document.getElementById("result-header");
+        rh.className = "result-header " + (isFake ? "fake" : "genuine");
+
+        // Probability bars (animate)
+        document.getElementById("pct-fake").textContent =
+          data.probability_fake.toFixed(1) + "%";
+        document.getElementById("pct-genuine").textContent =
+          data.probability_genuine.toFixed(1) + "%";
+
+        setTimeout(() => {
+          document.getElementById("bar-fake").style.width =
+            data.probability_fake + "%";
+          document.getElementById("bar-genuine").style.width =
+            data.probability_genuine + "%";
+        }, 100);
+
+        // Word cloud
+        const wc = document.getElementById("word-cloud");
+        if (data.top_words && data.top_words.length > 0) {
+          wc.innerHTML = data.top_words
+            .map((w) => {
+              const cls =
+                w.direction === "fake"
+                  ? "fake"
+                  : w.direction === "genuine"
+                    ? "genuine"
+                    : "influential";
+              return `<span class="word-chip ${cls}">${w.word}</span>`;
+            })
+            .join("");
+        } else {
+          wc.innerHTML =
+            '<span style="color:var(--muted);font-size:13px">No significant words found.</span>';
+        }
+
+        // Linguistic features
+        const feats = data.linguistic_features;
+        const featureConfig = [
+          {
+            key: "exclamation_count",
+            label: "Exclamation marks",
+            highIsFake: true,
+          },
+          { key: "hype_ratio", label: "Hype word ratio", highIsFake: true },
+          {
+            key: "unique_word_ratio",
+            label: "Vocabulary richness",
+            highIsFake: false,
+          },
+          {
+            key: "first_person_ratio",
+            label: "First-person words",
+            highIsFake: false,
+          },
+          {
+            key: "review_length",
+            label: "Review length (words)",
+            highIsFake: null,
+          },
+          { key: "avg_word_len", label: "Avg word length", highIsFake: null },
+        ];
+
+        const fl = document.getElementById("feature-list");
+        fl.innerHTML = featureConfig
+          .map((fc) => {
+            const val = feats[fc.key];
+            let cls = "";
+            if (fc.highIsFake !== null) {
+              const isHigh = fc.highIsFake ? val > 0.05 : val < 0.4;
+              cls = isHigh ? "high" : "low";
+            }
+            return `
+      <div class="feature-row">
+        <span class="feature-name">${fc.label}</span>
+        <span class="feature-val ${cls}">${typeof val === "number" && val < 10 ? val.toFixed(3) : val}</span>
+      </div>`;
+          })
+          .join("");
+
+        document.getElementById("result-panel").style.display = "block";
+        document
+          .getElementById("result-panel")
+          .scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function showError(msg) {
+        const el = document.getElementById("error-msg");
+        el.textContent = "⚠️ " + msg;
+        el.style.display = "block";
+      }
+
+      // Load model metrics on page load
+      async function loadMetrics() {
+        try {
+          const resp = await fetch("/metrics");
+          const models = await resp.json();
+
+          if (!Array.isArray(models)) return;
+
+          // Best model = highest f1
+          const bestF1 = Math.max(...models.map((m) => m.f1_score));
+
+          document.getElementById("metrics-grid").innerHTML = models
+            .map((m) => {
+              const isBest = m.f1_score === bestF1;
+              return `
+        <div class="metric-card ${isBest ? "best" : ""}">
+          <div class="metric-card-name">
+            ${m.name}
+            ${isBest ? '<span class="best-badge">BEST</span>' : ""}
+          </div>
+          <div class="metric-stat-row">
+            <div class="metric-stat">
+              <div class="metric-stat-label">Accuracy</div>
+              <div class="metric-stat-val">${(m.accuracy * 100).toFixed(1)}%</div>
+            </div>
+            <div class="metric-stat">
+              <div class="metric-stat-label">F1 Score</div>
+              <div class="metric-stat-val">${(m.f1_score * 100).toFixed(1)}%</div>
+            </div>
+            <div class="metric-stat">
+              <div class="metric-stat-label">Precision</div>
+              <div class="metric-stat-val">${(m.precision * 100).toFixed(1)}%</div>
+            </div>
+            <div class="metric-stat">
+              <div class="metric-stat-label">Recall</div>
+              <div class="metric-stat-val">${(m.recall * 100).toFixed(1)}%</div>
+            </div>
+          </div>
+        </div>`;
+            })
+            .join("");
+        } catch (e) {
+          document.getElementById("metrics-grid").innerHTML =
+            '<div style="color:var(--muted);font-size:13px;font-family:var(--mono);grid-column:1/-1">Run <code>python train_model.py</code> to see metrics.</div>';
+        }
+      }
+
+      loadMetrics();
+
+      // Allow Ctrl+Enter to submit
+      document
+        .getElementById("review-input")
+        .addEventListener("keydown", (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") detectReview();
+        });
+    </script>
+  </body>
+</html>
